@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Live campus security monitoring" />
+  <title>Security Monitor</title>
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+
+  <!-- ── HEADER ───────────────────────────────────────────────── -->
+  <div class="header">
+    <div class="header-title">
+      <h1>Security Monitor</h1>
+      <p class="header-sub">Live risk map · multi-camera · guard alerts</p>
+    </div>
+    <div class="header-right">
+      <div class="privacy-badge">Privacy-safe · no facial ID</div>
+      <div id="system-state">
+        <span id="system-dot"></span>
+        <span id="system-label">Monitoring — standby</span>
+      </div>
+      <div class="status-pill">
+        <span id="status-dot"></span>
+        <span id="status-text">Connecting...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TV WALL DISPLAYS (opens tv_display.html; per-floor query ?floor=N) ── -->
+  <div class="tv-display-bar" id="tv-display-bar">
+    <span class="tv-display-bar-label">Big screen</span>
+    <a class="tv-display-main-link" id="tv-link-command" href="tv_display.html" target="_blank" rel="noopener noreferrer">All floors</a>
+    <span class="tv-display-bar-sep" aria-hidden="true">·</span>
+    <span class="tv-display-bar-sublabel">One floor</span>
+    <div class="tv-floor-chips" id="tv-floor-chips"></div>
+  </div>
+
+  <!-- ── FEATURE SHOWCASE STRIP ───────────────────────────────── -->
+  <div class="feature-strip" id="feature-strip">
+    <div class="feature-pill" id="pill-flow">
+      <span class="pill-icon">◎</span>
+      <span>Motion</span>
+    </div>
+    <div class="feature-pill" id="pill-divcurl">
+      <span class="pill-icon">〜</span>
+      <span>Crowd spread</span>
+    </div>
+    <div class="feature-pill" id="pill-lyapunov">
+      <span class="pill-icon">λ</span>
+      <span>Stability</span>
+    </div>
+    <div class="feature-pill" id="pill-quantum">
+      <span class="pill-icon">◎</span>
+      <span>Tracker</span>
+    </div>
+    <div class="feature-pill" id="pill-clip">
+      <span class="pill-icon">🧠</span>
+      <span>Scene AI</span>
+    </div>
+    <div class="feature-pill" id="pill-trajectory">
+      <span class="pill-icon">🗺</span>
+      <span>Path</span>
+    </div>
+  </div>
+
+  <!-- ── LIVE STATS BAR ───────────────────────────────────────── -->
+  <div class="stats-grid">
+    <div class="stat-card" style="--accent:#a78bfa">
+      <div class="stat-value" id="stat-total" style="color:#a78bfa">0</div>
+      <div class="stat-label">Incidents Today</div>
+    </div>
+    <div class="stat-card" style="--accent:#34d399">
+      <div class="stat-value" id="stat-memory" style="color:#34d399">0</div>
+      <div class="stat-label">Memory Events</div>
+    </div>
+    <div class="stat-card" style="--accent:#60a5fa">
+      <div class="stat-value" id="stat-zones" style="color:#60a5fa">0</div>
+      <div class="stat-label">Active Zones</div>
+    </div>
+    <div class="stat-card" style="--accent:#f59e0b">
+      <div class="stat-value" id="stat-clip" style="color:#f59e0b">0.00</div>
+      <div class="stat-label">AI signal</div>
+    </div>
+    <div class="stat-card" style="--accent:#ec4899">
+      <div class="stat-value" id="stat-patterns" style="color:#ec4899">0</div>
+      <div class="stat-label">Patterns Found</div>
+    </div>
+    <div class="stat-card" style="--accent:#6ee7b7">
+      <div class="stat-value" id="stat-uptime" style="color:#6ee7b7">0s</div>
+      <div class="stat-label">Uptime</div>
+    </div>
+  </div>
+
+  <!-- ── COMMAND CENTER 2×2 CCTV MATRIX ───────────────────────── -->
+  <div class="card cctv-matrix-card" style="padding: 12px;">
+    <div class="cctv-matrix-card-head">
+      <div class="video-header cctv-matrix-video-header">
+        <span class="card-title" style="margin:0">Cameras</span>
+        <div class="cctv-matrix-header-actions">
+          <span class="on-air">● Live</span>
+        </div>
+      </div>
+    </div>
+    <div class="cctv-matrix" id="cctv-matrix-root">
+      <div class="cctv-feed" id="cctv-0" data-stream-zone="0">
+        <div class="cctv-overlay">
+          <span class="cctv-label">Live — patrol</span>
+          <span class="cctv-status">OK</span>
+        </div>
+        <div class="cctv-toolbar">
+          <button type="button" class="cctv-btn" data-action="pause" data-zone="0" aria-label="Pause">Pause</button>
+          <button type="button" class="cctv-btn" data-action="reset" data-zone="0" aria-label="Reset stream">Reset</button>
+        </div>
+        <div class="cctv-media">
+          <img src="/video_feed/0" alt="Stream 0" class="cctv-stream-img"
+            onerror="this.style.opacity='0.3'; setTimeout(() => { this.src='/video_feed/0?t='+Date.now(); this.style.opacity='1'; }, 3000);" />
+          <canvas class="cctv-freeze-canvas" width="640" height="360" hidden aria-hidden="true"></canvas>
+        </div>
+      </div>
+
+      <div class="cctv-feed" id="cctv-4" data-stream-zone="4">
+        <div class="cctv-overlay">
+          <span class="cctv-label">Sample — corridor</span>
+          <span class="cctv-status">OK</span>
+        </div>
+        <div class="cctv-toolbar">
+          <button type="button" class="cctv-btn" data-action="pause" data-zone="4">Pause</button>
+          <button type="button" class="cctv-btn" data-action="reset" data-zone="4">Reset</button>
+        </div>
+        <div class="cctv-media">
+          <img src="/video_feed/4" alt="Stream 4" class="cctv-stream-img"
+            onerror="this.style.opacity='0.3'; setTimeout(() => { this.src='/video_feed/4?t='+Date.now(); this.style.opacity='1'; }, 3000);" />
+          <canvas class="cctv-freeze-canvas" width="640" height="360" hidden aria-hidden="true"></canvas>
+        </div>
+      </div>
+
+      <div class="cctv-feed" id="cctv-15" data-stream-zone="15">
+        <div class="cctv-overlay">
+          <span class="cctv-label">Sample — gate</span>
+          <span class="cctv-status">OK</span>
+        </div>
+        <div class="cctv-toolbar">
+          <button type="button" class="cctv-btn" data-action="pause" data-zone="15">Pause</button>
+          <button type="button" class="cctv-btn" data-action="reset" data-zone="15">Reset</button>
+        </div>
+        <div class="cctv-media">
+          <img src="/video_feed/15" alt="Stream 15" class="cctv-stream-img"
+            onerror="this.style.opacity='0.3'; setTimeout(() => { this.src='/video_feed/15?t='+Date.now(); this.style.opacity='1'; }, 3000);" />
+          <canvas class="cctv-freeze-canvas" width="640" height="360" hidden aria-hidden="true"></canvas>
+        </div>
+      </div>
+
+      <div class="cctv-feed" id="cctv-7" data-stream-zone="7">
+        <div class="cctv-overlay">
+          <span class="cctv-label">Sample — parking</span>
+          <span class="cctv-status">OK</span>
+        </div>
+        <div class="cctv-toolbar">
+          <button type="button" class="cctv-btn" data-action="pause" data-zone="7">Pause</button>
+          <button type="button" class="cctv-btn" data-action="reset" data-zone="7">Reset</button>
+        </div>
+        <div class="cctv-media">
+          <img src="/video_feed/7" alt="Stream 7" class="cctv-stream-img"
+            onerror="this.style.opacity='0.3'; setTimeout(() => { this.src='/video_feed/7?t='+Date.now(); this.style.opacity='1'; }, 3000);" />
+          <canvas class="cctv-freeze-canvas" width="640" height="360" hidden aria-hidden="true"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── LAYER 1 PHYSICS SHOWCASE — between camera wall & risk map ── -->
+  <section class="layer1-showcase layer1-showcase--after-cctv" aria-labelledby="layer1-title">
+    <div class="layer1-showcase__glow" aria-hidden="true"></div>
+    <header class="layer1-showcase__header">
+      <p class="layer1-eyebrow"><span class="layer1-eyebrow__dot"></span> Layer 1 · Physics</p>
+      <h2 id="layer1-title" class="layer1-title">High density vs. high chaos <span class="layer1-title__accent">(the Lyapunov fix)</span></h2>
+      <p class="layer1-lead">
+        Classic <strong>optical flow</strong> fires when aggregate motion <span class="layer1-math">Σ<strong>v</strong></span> is high — so orderly attendance queues look like incidents.
+        The goal is to split <strong class="layer1-hl density">density</strong> from <strong class="layer1-hl chaos">chaos</strong> using a <strong>Lyapunov</strong> stability readout <span class="layer1-math">λ</span> plus field geometry <span class="layer1-math">∇·<strong>F</strong> + ∇×<strong>F</strong></span> (divergence &amp; curl).
+      </p>
+    </header>
+
+    <div class="layer1-dual">
+      <figure class="layer1-film layer1-film--calm">
+        <div class="layer1-film__frame">
+          <video class="layer1-video" src="/static/layer1_queue_demo.mp4" muted loop playsinline preload="metadata"
+            aria-label="Demo: structured queue motion — high flow, low chaos"></video>
+          <div class="layer1-film__scan" aria-hidden="true"></div>
+          <div class="layer1-mini-phys layer1-mini-phys--calm" aria-hidden="true">
+            <span class="layer1-mini-phys__title">Typical field</span>
+            <span class="layer1-mini-line"><abbr title="Divergence">∇·F</abbr> low · spread uniform</span>
+            <span class="layer1-mini-line"><abbr title="Curl">∇×F</abbr> low · little swirl</span>
+            <span class="layer1-mini-line"><span class="layer1-math">λ</span> ≤ 0 · stable</span>
+            <span class="layer1-mini-line">Σ<strong>v</strong> can be high</span>
+          </div>
+          <canvas class="layer1-face-canvas" width="640" height="360" aria-hidden="true"></canvas>
+        </div>
+        <figcaption class="layer1-film__cap">
+          <span class="layer1-film__tag layer1-film__tag--ok">Structured</span>
+          <span class="layer1-film__label">Dense, aligned flow</span>
+          <span class="layer1-film__hint">Vectors line up · λ ≤ 0</span>
+        </figcaption>
+      </figure>
+      <figure class="layer1-film layer1-film--chaos">
+        <div class="layer1-film__frame">
+          <video class="layer1-video" src="/static/layer1_chaos_demo.mp4" muted loop playsinline preload="metadata"
+            aria-label="Demo: chaotic crowd motion — diverging directions (60 fps source)"></video>
+          <div class="layer1-film__scan layer1-film__scan--alert" aria-hidden="true"></div>
+          <div class="layer1-mini-phys layer1-mini-phys--chaos" aria-hidden="true">
+            <span class="layer1-mini-phys__title">Typical field</span>
+            <span class="layer1-mini-line"><abbr title="Divergence">∇·F</abbr> high · vectors scatter</span>
+            <span class="layer1-mini-line"><abbr title="Curl">∇×F</abbr> high · swirl / clash</span>
+            <span class="layer1-mini-line"><span class="layer1-math">λ</span> &gt; 0 · chaotic</span>
+            <span class="layer1-mini-line">Σ<strong>v</strong> + structure break</span>
+          </div>
+          <canvas class="layer1-face-canvas" width="640" height="360" aria-hidden="true"></canvas>
+        </div>
+        <figcaption class="layer1-film__cap">
+          <span class="layer1-film__tag layer1-film__tag--alert">Chaotic</span>
+          <span class="layer1-film__label">Dense + divergent</span>
+          <span class="layer1-film__hint">Vectors scatter · λ &gt; 0</span>
+        </figcaption>
+      </figure>
+    </div>
+
+    <div class="layer1-physics-hud" id="layer1-physics-hud" aria-label="Live physics from pipeline">
+      <div class="layer1-phys-hud-head">
+        <span class="layer1-phys-hud-title">Live motion field</span>
+        <span class="layer1-phys-hud-sub">∇·F · ∇×F · λ · optical flow — same signals as the panel below</span>
+      </div>
+      <div class="layer1-phys-hud-grid">
+        <div class="layer1-phys-tile">
+          <span class="layer1-phys-tile-k">∇·F</span>
+          <span class="layer1-phys-tile-n">divergence</span>
+          <span class="layer1-phys-tile-val" id="layer1-phys-div">—</span>
+          <span class="layer1-phys-tile-tag" id="layer1-phys-div-tag"></span>
+        </div>
+        <div class="layer1-phys-tile">
+          <span class="layer1-phys-tile-k">∇×F</span>
+          <span class="layer1-phys-tile-n">curl</span>
+          <span class="layer1-phys-tile-val" id="layer1-phys-curl">—</span>
+          <span class="layer1-phys-tile-tag" id="layer1-phys-curl-tag"></span>
+        </div>
+        <div class="layer1-phys-tile">
+          <span class="layer1-phys-tile-k">λ</span>
+          <span class="layer1-phys-tile-n">Lyapunov</span>
+          <span class="layer1-phys-tile-val" id="layer1-phys-lyap">—</span>
+          <span class="layer1-phys-tile-tag" id="layer1-phys-lyap-tag"></span>
+        </div>
+        <div class="layer1-phys-tile">
+          <span class="layer1-phys-tile-k">|v|</span>
+          <span class="layer1-phys-tile-n">optical flow</span>
+          <span class="layer1-phys-tile-val" id="layer1-phys-flow">—</span>
+          <span class="layer1-phys-tile-tag" id="layer1-phys-flow-tag"></span>
+        </div>
+      </div>
+    </div>
+
+    <ul class="layer1-bullets">
+      <li class="layer1-bullet">
+        <span class="layer1-bullet__icon" aria-hidden="true">◇</span>
+        A line toward check-in is <strong>dense but structured</strong>. A fight or panic is <strong>dense <em>and</em> chaotic</strong> — same pixel energy, different physics.
+      </li>
+      <li class="layer1-bullet">
+        <span class="layer1-bullet__icon" aria-hidden="true">λ</span>
+        During sensitive windows, weight <strong>Lyapunov <span class="layer1-math">λ</span></strong> alongside raw flow: uniform fields keep <span class="layer1-math">λ</span> near zero or negative; divergence in direction drives <span class="layer1-math">λ &gt; 0</span>.
+      </li>
+    </ul>
+
+    <div class="layer1-cases">
+      <div class="layer1-case layer1-case--safe">
+        <div class="layer1-case__head">
+          <span class="layer1-case__id">Case A</span>
+          <span class="layer1-case__badge layer1-case__badge--safe">No alert</span>
+        </div>
+        <p class="layer1-case__body">Queue intact: optical flow high, <strong>∇·F</strong> and <strong>∇×F</strong> stay uniform → <span class="layer1-math">λ ≤ 0</span>. <strong class="layer1-result">Result: no alert.</strong></p>
+      </div>
+      <div class="layer1-case layer1-case--alert">
+        <div class="layer1-case__head">
+          <span class="layer1-case__id">Case B</span>
+          <span class="layer1-case__badge layer1-case__badge--alert">Alert</span>
+        </div>
+        <p class="layer1-case__body">Frantic breakout: motion vectors <strong>diverge</strong> → <span class="layer1-math">λ &gt; 0</span>. <strong class="layer1-result">Result: alert triggered.</strong></p>
+      </div>
+    </div>
+
+    <p class="layer1-foot">BlazeFace boxes are on-device on these clips (no upload). Numbers in <strong>Live motion field</strong> mirror the live pipeline / WebSocket; run a demo scenario to see them move.</p>
+  </section>
+
+  <!-- ── MAIN CONTENT: Z-axis floor selector + dashboard ───────── -->
+  <div class="main-content">
+    <aside class="floor-selector" id="floor-selector">
+      <div class="floor-header">Floor</div>
+      <div class="floor-buttons" id="floor-buttons-container">
+      </div>
+    </aside>
+    <div class="dashboard-grid">
+  <div class="main-grid">
+
+    <!-- Hostel SVG Heatmap -->
+    <div class="card svg-map-card">
+      <div class="card-title" style="display:flex; justify-content:space-between; align-items:center;">
+        <span>Risk map — D1 block</span>
+        <span id="quantum-state-badge" style="font-size:10px; color:#666;">Idle</span>
+      </div>
+      <div class="svg-map-container" id="svg-map-container">
+        <canvas id="pixel-heatmap" width="1000" height="900"></canvas>
+        <svg id="hostel-svg" viewBox="0 0 1000 900" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <filter id="glow-red">
+              <feGaussianBlur stdDeviation="6" result="g" />
+              <feMerge>
+                <feMergeNode in="g" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <filter id="glow-purple">
+              <feGaussianBlur stdDeviation="4" result="g" />
+              <feMerge>
+                <feMergeNode in="g" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <filter id="glow-inferno">
+              <feGaussianBlur stdDeviation="12" result="blur1" />
+              <feGaussianBlur stdDeviation="25" result="blur2" />
+              <feMerge>
+                <feMergeNode in="blur2" />
+                <feMergeNode in="blur1" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+          <!-- Doubled top/bottom spans (B1/B2 & B9/B10 = 340px); walls share zone vertices -->
+          <polygon class="building-wall" points="160,100 840,100 900,450 840,880 160,880 100,450" />
+          <polygon class="building-wall inner-wall" points="320,220 680,220 720,450 680,760 320,760 280,450" />
+          <!-- Zone polygons injected by app.js -->
+          <g id="zone-polys"></g>
+          <!-- Trajectory path -->
+          <polyline id="traj-path" class="trajectory-line" points="" />
+          <!-- Camera icons -->
+          <g id="cam-icons"></g>
+          <!-- Zone labels -->
+          <g id="zone-labels"></g>
+        </svg>
+        <!-- Tooltip -->
+        <div class="map-tooltip" id="map-tooltip" style="display:none;">
+          <div class="tt-zone" id="tt-zone"></div>
+          <div class="tt-risk" id="tt-risk"></div>
+          <div class="tt-behavior" id="tt-behavior"></div>
+          <div class="tt-score" id="tt-score"></div>
+          <div class="tt-aqhso" id="tt-aqhso"></div>
+        </div>
+      </div>
+      <div class="heatmap-legend" style="margin-top:10px;">
+        <span><span class="legend-swatch" style="background:#34d399"></span>LOW</span>
+        <span><span class="legend-swatch" style="background:#f59e0b"></span>MEDIUM</span>
+        <span><span class="legend-swatch" style="background:#ef4444"></span>HIGH</span>
+        <span style="margin-left:auto; font-size:9px; color:#555;">▲ planned camera</span>
+      </div>
+    </div>
+
+    <div class="card aqhso-info-card">
+      <div class="card-title">Camera coverage plan</div>
+      <p id="aqhso-placement-status" class="aqhso-status">Loading…</p>
+      <p id="aqhso-grid-meta" class="aqhso-meta"></p>
+      <details class="aqhso-details">
+        <summary>Camera list</summary>
+        <ul id="aqhso-cam-list" class="aqhso-cam-list"></ul>
+      </details>
+    </div>
+
+    <div class="card guard-alert-card">
+      <div class="card-title">Alert for response team</div>
+      <div id="alert-card">
+        <p class="alert-waiting">Waiting for events...</p>
+      </div>
+    </div>
+
+  </div>
+    </div>
+  </div>
+
+  <!-- ── ACTIVITY LOG + PQ INTEGRITY (split row) ───────────────── -->
+  <section class="activity-pqc-strip" aria-label="Activity log and post-quantum layer">
+    <div class="card activity-log-card">
+      <div class="activity-log-card__head">
+        <div class="activity-log-card__titles">
+          <h2 class="activity-log-card__title">Activity log</h2>
+          <p class="activity-log-card__meta">Live stream · newest first · signed events show 🔐</p>
+        </div>
+      </div>
+      <div class="feed-scroll activity-log-feed" id="event-feed">
+        <p class="feed-empty" id="feed-empty">No events yet</p>
+      </div>
+    </div>
+
+    <aside class="activity-pqc-card">
+      <div class="activity-pqc-card__head">
+        <p class="activity-pqc-card__eyebrow">NeoPulse-Shield</p>
+        <h2 class="activity-pqc-card__title">Post-quantum integrity</h2>
+        <p class="activity-pqc-card__sub">Hybrid stack: Dilithium3 (FIPS 204) · HMAC-SHA3-256 · UOV-sim — binds alerts and payloads against classical and quantum forgery.</p>
+      </div>
+      <div class="activity-pqc-card__viewport">
+        <div class="activity-pqc-card__grid-bg" aria-hidden="true"></div>
+        <div class="activity-pqc-card__shine" aria-hidden="true"></div>
+        <img src="/static/PQC.jpg" alt="VITHS hybrid post-quantum cryptographic architecture diagram" class="activity-pqc-card__img" width="640" height="400" loading="eager" decoding="async" title="Click to enlarge" />
+      </div>
+      <div class="activity-pqc-card__footer">
+        <span class="pqc-chip">ML-DSA / Dilithium</span>
+        <span class="pqc-chip">128-bit aggregate</span>
+        <span class="pqc-chip">SHA3 binding</span>
+      </div>
+    </aside>
+  </section>
+
+  <!-- ── PHYSICS + TRAJECTORY ────────────────────────────────── -->
+  <div class="physics-traj-grid">
+
+    <!-- Physics Readout Panel -->
+    <div class="panel" id="physics-panel">
+      <div class="panel-title">Crowd motion signals</div>
+      <div class="physics-row">
+        <span class="phys-label">Divergence</span>
+        <span class="phys-value" id="phys-div">—</span>
+        <span class="phys-tag" id="phys-div-tag"></span>
+      </div>
+      <div class="physics-row">
+        <span class="phys-label">Curl</span>
+        <span class="phys-value" id="phys-curl">—</span>
+        <span class="phys-tag" id="phys-curl-tag"></span>
+      </div>
+      <div class="physics-row">
+        <span class="phys-label">Lyapunov λ</span>
+        <span class="phys-value" id="phys-lyap">—</span>
+        <span class="phys-tag" id="phys-lyap-tag"></span>
+      </div>
+      <div class="physics-row">
+        <span class="phys-label">Optical Flow</span>
+        <span class="phys-value" id="phys-flow">—</span>
+        <span class="phys-tag" id="phys-flow-tag"></span>
+      </div>
+    </div>
+
+    <!-- Trajectory topology panel -->
+    <div class="panel" id="trajectory-panel">
+      <div class="panel-title">Movement pattern</div>
+      <div class="traj-row">
+        <span class="traj-label">Path Entropy</span>
+        <div class="traj-bar-wrap">
+          <div class="traj-bar" id="traj-entropy-bar" style="width:0; background:#34d399"></div>
+        </div>
+        <span class="traj-value" id="traj-entropy-val">—</span>
+        <span class="traj-status" id="traj-entropy-status" style="background:#0e1e12; color:#34d399;">—</span>
+      </div>
+      <div class="traj-row">
+        <span class="traj-label">Efficiency</span>
+        <div class="traj-bar-wrap">
+          <div class="traj-bar" id="traj-eff-bar" style="width:0; background:#34d399"></div>
+        </div>
+        <span class="traj-value" id="traj-eff-val">—</span>
+        <span class="traj-status" id="traj-eff-status" style="background:#0e1e12; color:#34d399;">—</span>
+      </div>
+      <div class="traj-row">
+        <span class="traj-label">Oscillations</span>
+        <div class="traj-bar-wrap">
+          <div class="traj-bar" id="traj-osc-bar" style="width:0; background:#34d399"></div>
+        </div>
+        <span class="traj-value" id="traj-osc-val">—</span>
+        <span class="traj-status" id="traj-osc-status" style="background:#0e1e12; color:#34d399;">—</span>
+      </div>
+      <div style="padding-top:8px;">
+        <span class="traj-label" style="display:block; margin-bottom:4px;">Label</span>
+        <span class="traj-label-pill" id="traj-label-pill" style="background:#0e1e12; color:#34d399;">Normal path</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── LIVE FEED — physics overlay ──────────────────────────── -->
+  <div style="margin-top:16px;">
+    <div class="panel">
+      <div class="panel-title">Main camera</div>
+      <img id="video-feed" src="/video_feed/0" style="width:100%; border-radius:8px; display:block;"
+        onerror="this.style.opacity='0.3'; var el=this; setTimeout(function(){ el.src='/video_feed/0?t='+Date.now(); el.style.opacity='1'; }, 3000);" />
+      <div style="font-size:10px; color:#444; margin-top:6px;">
+        Same feed as top-left tile · no facial recognition
+      </div>
+    </div>
+  </div>
+
+  <!-- ── DEMO CONTROLS ────────────────────────────────────────── -->
+  <div class="panel demo-panel">
+    <div class="demo-header" onclick="toggleDemoPanel()">
+      <div class="panel-title">Try sample scenarios</div>
+      <span class="demo-toggle" id="demo-toggle">▶</span>
+    </div>
+    <div class="demo-body collapsed" id="demo-body">
+      <div class="demo-btn-grid">
+        <button type="button" class="demo-btn" style="border-color:#34d399; color:#34d399;" onclick="runScenario('faiss_memory', this)">
+          Past incident recall
+        </button>
+        <button type="button" class="demo-btn" style="border-color:#c4b5fd; color:#c4b5fd;" onclick="runScenario('quantum_diffusion', this)">
+          Multi-zone tracking
+        </button>
+        <button type="button" class="demo-btn" style="border-color:#f9a8d4; color:#f9a8d4;" onclick="runScenario('trajectory_mule', this)">
+          Suspicious path
+        </button>
+        <button type="button" class="demo-btn" style="border-color:#fca5a5; color:#fca5a5;" onclick="runScenario('physics_chaos', this)">
+          Crowd commotion
+        </button>
+        <button type="button" class="demo-btn btn-reset" id="reset-btn" onclick="resetAllZones()">
+          Reset all
+        </button>
+      </div>
+
+      <div class="demo-tamper-pqc-split">
+        <div class="demo-tamper-half">
+          <div class="demo-tamper-half__head">Alert integrity (PQC-backed log)</div>
+          <button type="button" class="demo-btn btn-warning demo-tamper-btn" id="tamper-btn" onclick="runTamperDemo()">
+            Alert integrity check
+          </button>
+          <div class="demo-result demo-tamper-result" id="tamper-result"></div>
+        </div>
+        <div class="demo-pqc-half">
+          <div class="pqc-panel">
+            <div class="pqc-panel__head">
+              <span class="pqc-panel__title">NeoPulse-Shield</span>
+              <span class="pqc-panel__badge" id="pqc-status-badge">…</span>
+            </div>
+            <p class="pqc-panel__sub">Dilithium3 · HMAC-SHA3-256 · UOV-sim — live benchmark vs RSA-4096 reference</p>
+            <div class="pqc-panel__diagram">
+              <img src="/static/PQC.jpg" alt="Post-quantum hybrid architecture diagram" class="pqc-diagram-img" width="640" height="360" loading="eager" decoding="async" title="Click to enlarge" />
+            </div>
+            <div class="pqc-chart-wrap">
+              <canvas id="pqc-bench-chart" class="pqc-bench-chart" width="520" height="168" aria-label="PQ sign and verify latency bars"></canvas>
+            </div>
+            <div class="pqc-bench-meta" id="pqc-bench-meta">Open panel and run benchmark.</div>
+            <button type="button" class="demo-btn pqc-bench-btn" id="pqc-bench-btn" style="border-color:#a78bfa; color:#c4b5fd;">
+              Run live PQ benchmark
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="pqc-lightbox" class="pqc-lightbox" hidden role="dialog" aria-modal="true" aria-labelledby="pqc-lightbox-title">
+    <div class="pqc-lightbox__backdrop" aria-hidden="true"></div>
+    <div class="pqc-lightbox__panel">
+      <h2 id="pqc-lightbox-title" class="pqc-lightbox__sr-only">Enlarged PQC architecture diagram</h2>
+      <button type="button" class="pqc-lightbox__close" id="pqc-lightbox-close" aria-label="Close">Close</button>
+      <img class="pqc-lightbox__img" id="pqc-lightbox-img" alt="" width="1280" height="800" />
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.21.0/dist/tf.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/blazeface@0.0.7/dist/blazeface.min.js" crossorigin="anonymous"></script>
+  <script src="app.js"></script>
+</body>
+
+</html>
